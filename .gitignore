@@ -1,0 +1,16 @@
+# XcodeGen 生成的工程（勿提交，执行 xcodegen generate 重建）
+*.xcodeproj/
+*.xcworkspace/
+
+# Xcode 本地数据
+xcuserdata/
+DerivedData/
+build/
+*.xcuserstate
+
+# 构建产物
+dist/
+*.ipa
+
+# macOS
+.DS_Store

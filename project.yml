@@ -1,0 +1,35 @@
+name: CoconutDrive
+options:
+  bundleIdPrefix: online.iscoconut
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "26.0"
+
+targets:
+  CoconutDrive:
+    type: application
+    platform: iOS
+    sources:
+      - path: CoconutDrive
+        excludes:
+          - "Resources/Info.plist"
+    scheme:
+      testTargets: []
+      gatherCoverageData: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: online.iscoconut.CoconutDrive
+        PRODUCT_NAME: CoconutDrive
+        INFOPLIST_FILE: CoconutDrive/Resources/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        TARGETED_DEVICE_FAMILY: "1"
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_STYLE: Automatic

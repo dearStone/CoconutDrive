@@ -1,0 +1,163 @@
+name: Build CoconutDrive IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_mode:
+        description: '构建模式: simulator=模拟器编译验证, unsigned=未签名真机IPA, adhoc=AdHoc签名真机IPA'
+        type: choice
+        default: 'adhoc'
+        options:
+          - simulator
+          - unsigned
+          - adhoc
+
+permissions:
+  contents: read
+
+env:
+  SCHEME: CoconutDrive
+  PROJECT: CoconutDrive.xcodeproj
+  BUNDLE_ID: online.iscoconut.CoconutDrive
+  ARCHIVE_PATH: build/CoconutDrive.xcarchive
+  EXPORT_DIR: build/export
+
+jobs:
+  build:
+    name: Build (${{ inputs.build_mode || 'adhoc' }})
+    runs-on: macos-26
+
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        run: command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      # ---- simulator: 编译验证（无需签名） ----
+      - name: Build for simulator
+        if: inputs.build_mode == 'simulator'
+        run: |
+          xcodebuild \
+            -project "$PROJECT" -scheme "$SCHEME" \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      # ---- unsigned: 未签名真机 IPA（用 AltStore / Sideloadly / 爱思助手等重新签名后安装） ----
+      - name: Archive (unsigned)
+        if: inputs.build_mode == 'unsigned'
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project "$PROJECT" -scheme "$SCHEME" \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$ARCHIVE_PATH" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" \
+            clean archive
+          mkdir -p build/Payload
+          cp -R "$ARCHIVE_PATH/Products/Applications/CoconutDrive.app" build/Payload/
+          rm -rf "build/Payload/CoconutDrive.app/_CodeSignature" "build/Payload/CoconutDrive.app/embedded.mobileprovision"
+          (cd build && zip -qry "CoconutDrive-unsigned.ipa" Payload)
+          ls -l build/CoconutDrive-unsigned.ipa
+
+      # ---- adhoc: 导入证书与描述文件，手动签名后导出可安装 IPA ----
+      - name: Import signing certificate
+        if: inputs.build_mode == 'adhoc'
+        uses: apple-actions/import-codesign-certs@v6.0.0
+        with:
+          p12-file-base64: ${{ secrets.IOS_P12_BASE64 }}
+          p12-password: ${{ secrets.IOS_P12_PASSWORD }}
+
+      - name: Import provisioning profile
+        if: inputs.build_mode == 'adhoc'
+        env:
+          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
+        run: |
+          set -euo pipefail
+          PROFILE_PATH="$RUNNER_TEMP/CoconutDrive.mobileprovision"
+          echo -n "$IOS_PROFILE_BASE64" | base64 --decode > "$PROFILE_PATH"
+          PLIST_PATH="$RUNNER_TEMP/CoconutDrive_profile.plist"
+          security cms -D -i "$PROFILE_PATH" > "$PLIST_PATH"
+          UUID=$(plutil -extract UUID raw "$PLIST_PATH")
+          NAME=$(plutil -extract Name raw "$PLIST_PATH")
+          echo "Provisioning profile: $NAME ($UUID)"
+          echo "PROFILE_NAME=$NAME" >> "$GITHUB_ENV"
+          for DIR in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
+            mkdir -p "$DIR"
+            cp "$PROFILE_PATH" "$DIR/$UUID.mobileprovision"
+          done
+
+      - name: Archive and export (adhoc)
+        if: inputs.build_mode == 'adhoc'
+        env:
+          IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+          IOS_SIGN_IDENTITY: ${{ secrets.IOS_SIGN_IDENTITY }}
+          IOS_EXPORT_METHOD: ${{ secrets.IOS_EXPORT_METHOD }}
+        run: |
+          set -euo pipefail
+          SIGN_IDENTITY="${IOS_SIGN_IDENTITY:-Apple Distribution}"
+          EXPORT_METHOD="${IOS_EXPORT_METHOD:-ad-hoc}"
+          xcodebuild \
+            -project "$PROJECT" -scheme "$SCHEME" \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$ARCHIVE_PATH" \
+            DEVELOPMENT_TEAM="$IOS_TEAM_ID" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="$SIGN_IDENTITY" \
+            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" \
+            clean archive
+
+          mkdir -p "$EXPORT_DIR"
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>${EXPORT_METHOD}</string>
+            <key>signingStyle</key>
+            <string>manual</string>
+            <key>teamID</key>
+            <string>${IOS_TEAM_ID}</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>${BUNDLE_ID}</key>
+              <string>${PROFILE_NAME}</string>
+            </dict>
+            <key>stripSwiftSymbols</key>
+            <true/>
+            <key>compileBitcode</key>
+            <false/>
+            <key>destination</key>
+            <string>export</string>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild \
+            -archivePath "$ARCHIVE_PATH" \
+            -exportArchive \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$EXPORT_DIR"
+          cp "$EXPORT_DIR"/*.ipa "build/CoconutDrive-signed.ipa"
+          ls -l build/CoconutDrive-signed.ipa
+
+      - name: Upload IPA artifact
+        if: inputs.build_mode != 'simulator'
+        uses: actions/upload-artifact@v4
+        with:
+          name: CoconutDrive-ipa
+          path: build/CoconutDrive-*.ipa
+          if-no-files-found: error
+          retention-days: 30
