@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>椰子云盘（CoconutDrive）隐私政策</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px 20px 64px;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.75; color: #1d1d1f; background: #f5f5f7;
+    -webkit-text-size-adjust: 100%;
+  }
+  main {
+    max-width: 720px; margin: 0 auto; background: #fff; border-radius: 18px;
+    padding: 36px 28px 44px; box-shadow: 0 2px 16px rgba(0,0,0,.06);
+  }
+  h1 { font-size: 26px; line-height: 1.3; margin: 0 0 6px; }
+  h2 { font-size: 18px; margin: 28px 0 8px; padding-top: 4px; }
+  .meta { color: #6e6e73; font-size: 14px; margin: 0 0 18px; }
+  .intro { background: #f0f5ff; border-left: 4px solid #2573e8; padding: 12px 16px; border-radius: 8px; }
+  ul { padding-left: 22px; }
+  li { margin: 6px 0; }
+  a { color: #2573e8; word-break: break-all; }
+  hr { border: 0; border-top: 1px solid #e5e5ea; margin: 40px 0 28px; }
+  section[lang="en"] h1 { font-size: 22px; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #000; color: #f5f5f7; }
+    main { background: #1c1c1e; box-shadow: none; }
+    .meta { color: #98989d; }
+    .intro { background: #14233f; border-left-color: #4d94ff; }
+    a { color: #6aa9ff; }
+    hr { border-top-color: #3a3a3c; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>椰子云盘 隐私政策</h1>
+  <p class="meta">生效日期：2026 年 12 月 18 日 ｜ 最近更新：2026 年 12 月 18 日</p>
+
+  <p class="intro">椰子云盘（CoconutDrive，以下简称“本 App”）是一款用于连接<strong>您自行填写的文件服务器</strong>的 iOS 客户端。我们（以下称“开发者”）不运营任何云服务，<strong>不收集、不存储、不共享您的任何个人信息</strong>。</p>
+
+  <h2>一、我们收集哪些信息</h2>
+  <p><strong>我们不收集任何个人信息。</strong>本 App 没有账号注册、没有统计分析、没有广告组件，也不会将您的任何数据回传给开发者或第三方。</p>
+
+  <h2>二、数据如何保存与使用</h2>
+  <ul>
+    <li><strong>服务器地址、用户名</strong>：保存在设备本地的系统偏好设置（UserDefaults）中，仅用于下次打开 App 时自动填充，方便您登录。</li>
+    <li><strong>登录令牌（Token）</strong>：登录成功后由您的服务器签发，保存在 iOS 钥匙串（Keychain）中，用于后续请求鉴权；点击“退出登录”即会清除。</li>
+    <li><strong>密码</strong>：不会被保存。登录时密码使用服务器提供的 RSA 公钥加密后，仅发送至您在 App 内填写的服务器。</li>
+    <li><strong>文件数据</strong>：您浏览、下载的文件均直接在您的设备与您填写的服务器之间传输，仅在设备本地临时保存以供预览与分享，开发者无法访问。</li>
+  </ul>
+
+  <h2>三、数据的传输与共享</h2>
+  <p>本 App 只在您的设备与您手动填写的服务器之间建立网络连接；数据不会发送给开发者或任何第三方。本 App 不集成任何第三方 SDK，不进行跨 App 跟踪，也不用于广告。</p>
+
+  <h2>四、权限说明</h2>
+  <p>本 App 不申请访问相机、麦克风、通讯录、定位等系统权限。保存或分享下载的文件时，使用系统自带的分享面板，由您自行选择保存位置或分享对象。</p>
+
+  <h2>五、数据安全</h2>
+  <p>登录密码使用服务器提供的 RSA 公钥加密后传输；建议您为自己的服务器启用 HTTPS。您也可以在登录页使用 http 地址连接自己的内网服务器，此时请确保所处网络环境可信。</p>
+
+  <h2>六、如何清除您的数据</h2>
+  <ul>
+    <li>在 App 内点击右上角头像菜单 → “退出登录”，将清除设备钥匙串中的登录令牌；</li>
+    <li>卸载本 App 将删除保存在设备本地的全部数据。</li>
+  </ul>
+
+  <h2>七、儿童隐私</h2>
+  <p>本 App 不面向儿童收集任何个人信息。</p>
+
+  <h2>八、政策更新</h2>
+  <p>如本政策发生变更，我们会在本页面更新内容并注明更新时间。</p>
+
+  <h2>九、联系我们</h2>
+  <p>如有任何问题或建议，请通过项目页面提交反馈：<a href="https://github.com/dearStone/CoconutDrive/issues">https://github.com/dearStone/CoconutDrive/issues</a></p>
+
+  <hr>
+
+  <section lang="en">
+    <h1>Privacy Policy (English)</h1>
+    <p class="meta">Effective date: December 18, 2026</p>
+    <p class="intro">CoconutDrive is an iOS client app that connects to a file server <strong>you provide</strong>. We do not operate any cloud service and <strong>do not collect, store, or share any personal data</strong>.</p>
+
+    <h2>1. Information We Collect</h2>
+    <p>We collect no personal information. The app has no account registration, no analytics, no advertising, and no tracking. No data is sent to the developer or any third party.</p>
+
+    <h2>2. Data Stored on Your Device</h2>
+    <ul>
+      <li><strong>Server address and username</strong>: stored locally in UserDefaults to prefill the login form.</li>
+      <li><strong>Login token</strong>: issued by your own server and stored in the iOS Keychain; cleared when you log out.</li>
+      <li><strong>Password</strong>: never stored; encrypted with the RSA public key provided by your server and sent only to the server you entered.</li>
+      <li><strong>Files</strong>: transferred directly between your device and the server you entered; cached locally only for preview and sharing.</li>
+    </ul>
+
+    <h2>3. Sharing and Tracking</h2>
+    <p>No third-party SDKs, no cross-app tracking, no advertising. Data never goes to the developer.</p>
+
+    <h2>4. Deleting Your Data</h2>
+    <p>Use “Log Out” in the app to clear the Keychain token; uninstalling the app removes all locally stored data.</p>
+
+    <h2>5. Contact</h2>
+    <p>Questions or feedback: <a href="https://github.com/dearStone/CoconutDrive/issues">https://github.com/dearStone/CoconutDrive/issues</a></p>
+  </section>
+</main>
+</body>
+</html>
