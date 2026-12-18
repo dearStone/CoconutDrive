@@ -4,13 +4,14 @@ on:
   workflow_dispatch:
     inputs:
       build_mode:
-        description: '构建模式: simulator=模拟器编译验证, unsigned=未签名真机IPA, adhoc=AdHoc签名真机IPA'
+        description: '构建模式: simulator=模拟器编译验证, unsigned=未签名真机IPA, adhoc=AdHoc签名真机IPA, appstore=App Store签名并自动上传App Store Connect'
         type: choice
         default: 'adhoc'
         options:
           - simulator
           - unsigned
           - adhoc
+          - appstore
 
 permissions:
   contents: read
@@ -73,7 +74,7 @@ jobs:
 
       # ---- adhoc: 导入证书与描述文件，手动签名后导出可安装 IPA ----
       - name: Import signing certificate
-        if: inputs.build_mode == 'adhoc'
+        if: inputs.build_mode == 'adhoc' || inputs.build_mode == 'appstore'
         uses: apple-actions/import-codesign-certs@v6.0.0
         with:
           p12-file-base64: ${{ secrets.IOS_P12_BASE64 }}
@@ -88,6 +89,25 @@ jobs:
           PROFILE_PATH="$RUNNER_TEMP/CoconutDrive.mobileprovision"
           echo -n "$IOS_PROFILE_BASE64" | base64 --decode > "$PROFILE_PATH"
           PLIST_PATH="$RUNNER_TEMP/CoconutDrive_profile.plist"
+          security cms -D -i "$PROFILE_PATH" > "$PLIST_PATH"
+          UUID=$(plutil -extract UUID raw "$PLIST_PATH")
+          NAME=$(plutil -extract Name raw "$PLIST_PATH")
+          echo "Provisioning profile: $NAME ($UUID)"
+          echo "PROFILE_NAME=$NAME" >> "$GITHUB_ENV"
+          for DIR in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
+            mkdir -p "$DIR"
+            cp "$PROFILE_PATH" "$DIR/$UUID.mobileprovision"
+          done
+
+      - name: Import App Store provisioning profile
+        if: inputs.build_mode == 'appstore'
+        env:
+          IOS_APPSTORE_PROFILE_BASE64: ${{ secrets.IOS_APPSTORE_PROFILE_BASE64 }}
+        run: |
+          set -euo pipefail
+          PROFILE_PATH="$RUNNER_TEMP/CoconutDrive_AppStore.mobileprovision"
+          echo -n "$IOS_APPSTORE_PROFILE_BASE64" | base64 --decode > "$PROFILE_PATH"
+          PLIST_PATH="$RUNNER_TEMP/CoconutDrive_AppStore_profile.plist"
           security cms -D -i "$PROFILE_PATH" > "$PLIST_PATH"
           UUID=$(plutil -extract UUID raw "$PLIST_PATH")
           NAME=$(plutil -extract Name raw "$PLIST_PATH")
@@ -153,8 +173,71 @@ jobs:
           cp "$EXPORT_DIR"/*.ipa "build/CoconutDrive-signed.ipa"
           ls -l build/CoconutDrive-signed.ipa
 
+      - name: Archive and upload to App Store Connect (appstore)
+        if: inputs.build_mode == 'appstore'
+        env:
+          IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+          IOS_SIGN_IDENTITY: ${{ secrets.IOS_SIGN_IDENTITY }}
+          APPSTORECONNECT_KEY_ID: ${{ secrets.APPSTORECONNECT_KEY_ID }}
+          APPSTORECONNECT_KEY_ISSUER_ID: ${{ secrets.APPSTORECONNECT_KEY_ISSUER_ID }}
+          APPSTORECONNECT_KEY_CONTENT: ${{ secrets.APPSTORECONNECT_KEY_CONTENT }}
+        run: |
+          set -euo pipefail
+          SIGN_IDENTITY="${IOS_SIGN_IDENTITY:-Apple Distribution}"
+          KEY_PATH="$RUNNER_TEMP/AuthKey_${APPSTORECONNECT_KEY_ID}.p8"
+          printf '%s' "$APPSTORECONNECT_KEY_CONTENT" > "$KEY_PATH"
+          head -n 1 "$KEY_PATH" | grep -q "BEGIN PRIVATE KEY"
+          xcodebuild \
+            -project "$PROJECT" -scheme "$SCHEME" \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$ARCHIVE_PATH" \
+            DEVELOPMENT_TEAM="$IOS_TEAM_ID" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="$SIGN_IDENTITY" \
+            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" \
+            CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}" \
+            clean archive
+
+          mkdir -p "$EXPORT_DIR"
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>signingStyle</key>
+            <string>manual</string>
+            <key>teamID</key>
+            <string>${IOS_TEAM_ID}</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>${BUNDLE_ID}</key>
+              <string>${PROFILE_NAME}</string>
+            </dict>
+            <key>destination</key>
+            <string>upload</string>
+            <key>uploadSymbols</key>
+            <true/>
+            <key>manageAppVersionAndBuildNumber</key>
+            <false/>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild \
+            -archivePath "$ARCHIVE_PATH" \
+            -exportArchive \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$EXPORT_DIR" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" \
+            -authenticationKeyID "$APPSTORECONNECT_KEY_ID" \
+            -authenticationKeyIssuerID "$APPSTORECONNECT_KEY_ISSUER_ID"
+          echo "Uploaded build ${GITHUB_RUN_NUMBER} to App Store Connect"
+
       - name: Upload IPA artifact
-        if: inputs.build_mode != 'simulator'
+        if: inputs.build_mode == 'unsigned' || inputs.build_mode == 'adhoc'
         uses: actions/upload-artifact@v4
         with:
           name: CoconutDrive-ipa
